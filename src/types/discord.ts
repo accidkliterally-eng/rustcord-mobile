@@ -182,6 +182,9 @@ declare global {
     VeloCordNative?: {
       isAvailable?: () => boolean;
       openDiscordLogin?: () => void;
+      saveSession?: (json: string) => boolean;
+      loadSession?: () => string;
+      clearSession?: () => boolean;
     };
     __velocordOnNativeLogin?: (token: string) => void;
     __velocordOnNativeLoginCancel?: () => void;

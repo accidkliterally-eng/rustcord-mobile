@@ -7,6 +7,42 @@ import type {
   GatewayStatus,
 } from "../types/discord";
 
+interface NativeSavedSession {
+  token: string;
+  isBot?: boolean;
+  user?: DiscordUser;
+}
+
+function saveNativeSession(session: NativeSavedSession) {
+  try {
+    window.VeloCordNative?.saveSession?.(JSON.stringify(session));
+  } catch {
+    // ignore outside Android shell
+  }
+}
+
+function loadNativeSession(): NativeSavedSession | null {
+  try {
+    const raw = window.VeloCordNative?.loadSession?.();
+    if (!raw || !raw.trim()) return null;
+    const parsed = JSON.parse(raw) as NativeSavedSession;
+    if (parsed && typeof parsed.token === "string" && parsed.token.trim()) {
+      return parsed;
+    }
+  } catch {
+    // ignore malformed or unavailable
+  }
+  return null;
+}
+
+function clearNativeSession() {
+  try {
+    window.VeloCordNative?.clearSession?.();
+  } catch {
+    // ignore outside Android shell
+  }
+}
+
 interface AuthState {
   user: DiscordUser | null;
   initializing: boolean;
@@ -49,17 +85,60 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   restoreSession: async () => {
     set({ initializing: true, error: null });
     try {
+      // 1. Try Rust persistent store (session_backup.json + tauri-plugin-store)
       const user = await tauriApi.restoreSession();
-      set({ user, initializing: false });
-    } catch {
-      set({ user: null, initializing: false });
+      if (user) {
+        get().pushGatewayLog("AUTH", "Restored session from Rust store");
+        set({ user, initializing: false });
+        return;
+      }
+    } catch (err) {
+      get().pushGatewayLog("AUTH_ERR", getErrorMessage(err));
     }
+
+    // 2. Fallback: recover from synchronous Android SharedPreferences
+    const nativeSaved = loadNativeSession();
+    if (nativeSaved?.token) {
+      try {
+        const user = await tauriApi.loginWithToken(
+          nativeSaved.token,
+          !!nativeSaved.isBot,
+          true
+        );
+        saveNativeSession({
+          token: nativeSaved.token,
+          isBot: !!nativeSaved.isBot,
+          user,
+        });
+        get().pushGatewayLog("AUTH", "Restored session from Android prefs");
+        set({ user, initializing: false });
+        return;
+      } catch (err) {
+        const msg = getErrorMessage(err);
+        if (msg.includes("(401)")) {
+          clearNativeSession();
+          get().pushGatewayLog("AUTH", "Saved token expired (401)");
+        } else if (nativeSaved.user) {
+          get().pushGatewayLog("AUTH", "Using cached profile (offline)");
+          set({ user: nativeSaved.user, initializing: false });
+          return;
+        }
+      }
+    }
+
+    set({ user: null, initializing: false });
   },
 
   loginWithToken: async (token, isBot, remember) => {
+    const cleanToken = token.trim().replace(/^"|"$/g, "");
     set({ loading: true, error: null, captchaMessage: null });
     try {
-      const user = await tauriApi.loginWithToken(token, isBot, remember);
+      const user = await tauriApi.loginWithToken(cleanToken, isBot, remember);
+      if (remember) {
+        saveNativeSession({ token: cleanToken, isBot, user });
+      } else {
+        clearNativeSession();
+      }
       set({ user, loading: false, mfaTicket: null });
       return true;
     } catch (err) {
@@ -107,6 +186,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   logout: async () => {
+    clearNativeSession();
     try {
       await tauriApi.logout();
     } finally {

@@ -247,9 +247,9 @@ function MessageItemInner({
           )}
 
           {/* Attachments */}
-          {message.attachments.length > 0 && (
+          {(message.attachments ?? []).length > 0 && (
             <div className="mt-1.5 flex flex-col gap-1.5">
-              {message.attachments.map((att) => {
+              {(message.attachments ?? []).map((att) => {
                 const ct = att.content_type ?? "";
                 const isImage =
                   ct.startsWith("image/") ||
@@ -340,7 +340,7 @@ function MessageItemInner({
 
           {/* Embeds (including Tenor / Giphy gifv) */}
           {showEmbeds &&
-            message.embeds.map((embed, i) => (
+            (message.embeds ?? []).map((embed, i) => (
               <EmbedCard
                 key={i}
                 embed={embed}

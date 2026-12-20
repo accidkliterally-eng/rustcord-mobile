@@ -306,7 +306,83 @@ async fn run_gateway_loop(
                                                 resume_gateway_url = Some(rurl.to_string());
                                             }
                                             backoff_secs = 1;
-                                            let _ = app.emit("discord:ready", data);
+
+                                            // Strip massive READY payload (often 5–15 MB) so Android WebView's
+                                            // evaluateJavascript bridge never OOMs or blanks the screen.
+                                            let slim_user = data.get("user").map(|u| json!({
+                                                "id": u.get("id"),
+                                                "username": u.get("username"),
+                                                "global_name": u.get("global_name"),
+                                                "avatar": u.get("avatar"),
+                                                "discriminator": u.get("discriminator")
+                                            }));
+
+                                            let slim_guilds: Vec<Value> = data
+                                                .get("guilds")
+                                                .and_then(|g| g.as_array())
+                                                .map(|arr| {
+                                                    arr.iter()
+                                                        .take(200)
+                                                        .filter_map(|g| {
+                                                            let id = g.get("id")?.as_str()?;
+                                                            let props = g.get("properties").unwrap_or(g);
+                                                            let name = props.get("name").and_then(|v| v.as_str()).unwrap_or("");
+                                                            if name.is_empty() {
+                                                                return None;
+                                                            }
+                                                            Some(json!({
+                                                                "id": id,
+                                                                "name": name,
+                                                                "icon": props.get("icon").cloned().unwrap_or(Value::Null)
+                                                            }))
+                                                        })
+                                                        .collect()
+                                                })
+                                                .unwrap_or_default();
+
+                                            let slim_dms: Vec<Value> = data
+                                                .get("private_channels")
+                                                .and_then(|c| c.as_array())
+                                                .map(|arr| {
+                                                    arr.iter()
+                                                        .take(100)
+                                                        .filter_map(|c| {
+                                                            let id = c.get("id")?.as_str()?;
+                                                            let recipients: Vec<Value> = c
+                                                                .get("recipients")
+                                                                .and_then(|r| r.as_array())
+                                                                .map(|ra| {
+                                                                    ra.iter()
+                                                                        .take(10)
+                                                                        .map(|u| json!({
+                                                                            "id": u.get("id"),
+                                                                            "username": u.get("username"),
+                                                                            "global_name": u.get("global_name"),
+                                                                            "avatar": u.get("avatar"),
+                                                                            "discriminator": u.get("discriminator")
+                                                                        }))
+                                                                        .collect()
+                                                                })
+                                                                .unwrap_or_default();
+                                                            Some(json!({
+                                                                "id": id,
+                                                                "type": c.get("type").and_then(|v| v.as_u64()).unwrap_or(1),
+                                                                "name": c.get("name").cloned().unwrap_or(Value::Null),
+                                                                "icon": c.get("icon").cloned().unwrap_or(Value::Null),
+                                                                "last_message_id": c.get("last_message_id").cloned().unwrap_or(Value::Null),
+                                                                "recipients": recipients
+                                                            }))
+                                                        })
+                                                        .collect()
+                                                })
+                                                .unwrap_or_default();
+
+                                            let slim_ready = json!({
+                                                "user": slim_user,
+                                                "guilds": slim_guilds,
+                                                "private_channels": slim_dms
+                                            });
+                                            let _ = app.emit("discord:ready", slim_ready);
                                             emit_status(&app, &state, "connected", None).await;
                                         }
                                         "RESUMED" => {
@@ -335,18 +411,32 @@ async fn run_gateway_loop(
                                             );
                                         }
                                         "TYPING_START" => {
-                                            let _ = app.emit("discord:typing_start", data);
+                                            let slim_typing = json!({
+                                                "channel_id": data.get("channel_id"),
+                                                "user_id": data.get("user_id"),
+                                                "member": {
+                                                    "user": data.get("member").and_then(|m| m.get("user")).map(|u| json!({
+                                                        "username": u.get("username"),
+                                                        "global_name": u.get("global_name")
+                                                    }))
+                                                }
+                                            });
+                                            let _ = app.emit("discord:typing_start", slim_typing);
                                         }
                                         "PRESENCE_UPDATE" => {
-                                            let _ = app.emit("discord:presence_update", data);
+                                            // Intentionally not flooding Android WebView with high-frequency presence events.
                                         }
                                         "GUILD_CREATE"
                                         | "CHANNEL_CREATE"
                                         | "CHANNEL_UPDATE"
                                         | "CHANNEL_DELETE" => {
+                                            // Emit only event metadata, NEVER raw multi-MB GUILD_CREATE JSON.
                                             let _ = app.emit(
                                                 "discord:guild_sync",
-                                                json!({ "event": event_name, "data": data }),
+                                                json!({
+                                                    "event": event_name,
+                                                    "id": data.get("id")
+                                                }),
                                             );
                                         }
                                         _ => {}

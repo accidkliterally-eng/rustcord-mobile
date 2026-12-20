@@ -46,6 +46,7 @@ let mainKt = fs.readFileSync(mainActivityPath, "utf8");
 if (!mainKt.includes("VeloCordNative")) {
   const importsToAdd = [
     "import android.app.Activity",
+    "import android.content.Context",
     "import android.content.Intent",
     "import android.webkit.JavascriptInterface",
     "import android.webkit.WebView",
@@ -63,12 +64,22 @@ if (!mainKt.includes("VeloCordNative")) {
   const bridgeBody = `
     private var velocordWebView: WebView? = null
 
+    private fun sessionPrefs() =
+        getSharedPreferences("velocord_session", Context.MODE_PRIVATE)
+
     private val discordLoginLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
             val wv = velocordWebView ?: return@registerForActivityResult
             if (result.resultCode == Activity.RESULT_OK) {
                 val token = result.data?.getStringExtra(DiscordLoginActivity.EXTRA_TOKEN)
                 if (!token.isNullOrBlank()) {
+                    // Synchronously persist right away in Android SharedPreferences
+                    val fallbackJson = JSONObject()
+                        .put("token", token)
+                        .put("isBot", false)
+                        .toString()
+                    sessionPrefs().edit().putString("session", fallbackJson).commit()
+
                     val quoted = JSONObject.quote(token)
                     wv.post {
                         wv.evaluateJavascript(
@@ -98,6 +109,21 @@ if (!mainKt.includes("VeloCordNative")) {
                 intent.putExtra(DiscordLoginActivity.EXTRA_CLEAR_SESSION, true)
                 discordLoginLauncher.launch(intent)
             }
+        }
+
+        @JavascriptInterface
+        fun saveSession(json: String): Boolean {
+            return sessionPrefs().edit().putString("session", json).commit()
+        }
+
+        @JavascriptInterface
+        fun loadSession(): String {
+            return sessionPrefs().getString("session", "") ?: ""
+        }
+
+        @JavascriptInterface
+        fun clearSession(): Boolean {
+            return sessionPrefs().edit().remove("session").commit()
         }
     }
 

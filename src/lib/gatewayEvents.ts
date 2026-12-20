@@ -9,6 +9,7 @@ import { useChatStore } from "../store/useChatStore";
 import { useGuildStore } from "../store/useGuildStore";
 
 let unlisteners: UnlistenFn[] = [];
+let guildSyncTimer: number | null = null;
 
 export async function attachGatewayListeners(): Promise<void> {
   detachGatewayListeners();
@@ -47,10 +48,15 @@ export async function attachGatewayListeners(): Promise<void> {
 
     listen<DiscordMessage>("discord:message_create", (e) => {
       const msg = e.payload;
-      if (!msg?.channel_id || !msg?.id) return;
-      chat().upsertMessage(msg);
+      if (!msg?.channel_id || !msg?.id || !msg?.author?.id) return;
+      chat().upsertMessage({
+        ...msg,
+        attachments: Array.isArray(msg.attachments) ? msg.attachments : [],
+        embeds: Array.isArray(msg.embeds) ? msg.embeds : [],
+        sticker_items: Array.isArray(msg.sticker_items) ? msg.sticker_items : [],
+      });
       chat().clearTypingUser(msg.channel_id, msg.author.id);
-      addLog("MESSAGE_CREATE", `#${msg.channel_id.slice(-4)} ${msg.author.username}`);
+      addLog("MESSAGE_CREATE", `#${msg.channel_id.slice(-4)} ${msg.author.username ?? "?"}`);
     }),
 
     listen<Partial<DiscordMessage> & { id: string; channel_id: string }>(
@@ -121,11 +127,12 @@ export async function attachGatewayListeners(): Promise<void> {
       }
     ),
 
-    listen<{ event: string; data: Record<string, unknown> }>(
-      "discord:guild_sync",
-      (e) => {
-        const evt = e.payload?.event;
-        addLog("GUILD_SYNC", evt ?? "update");
+    listen<{ event: string; id?: string }>("discord:guild_sync", (e) => {
+      const evt = e.payload?.event;
+      addLog("GUILD_SYNC", evt ?? "update");
+      if (guildSyncTimer) window.clearTimeout(guildSyncTimer);
+      guildSyncTimer = window.setTimeout(() => {
+        guildSyncTimer = null;
         if (evt === "GUILD_CREATE") {
           guild().loadGuilds();
         } else if (
@@ -140,12 +147,16 @@ export async function attachGatewayListeners(): Promise<void> {
             guild().loadChannels(activeGuildId);
           }
         }
-      }
-    ),
+      }, 600);
+    }),
   ]);
 }
 
 export function detachGatewayListeners(): void {
+  if (guildSyncTimer) {
+    window.clearTimeout(guildSyncTimer);
+    guildSyncTimer = null;
+  }
   for (const fn of unlisteners) {
     try {
       fn();
