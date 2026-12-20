@@ -54,7 +54,21 @@ export interface DiscordEmbedMedia {
   height?: number | null;
 }
 
+export interface DiscordEmbedVideo {
+  url?: string | null;
+  proxy_url?: string | null;
+  width?: number | null;
+  height?: number | null;
+}
+
+export interface DiscordStickerItem {
+  id: string;
+  name: string;
+  format_type: number; // 1 PNG, 2 APNG, 3 Lottie, 4 GIF
+}
+
 export interface DiscordEmbed {
+  type?: string | null;
   title?: string | null;
   description?: string | null;
   url?: string | null;
@@ -70,6 +84,7 @@ export interface DiscordEmbed {
   } | null;
   image?: DiscordEmbedMedia | null;
   thumbnail?: DiscordEmbedMedia | null;
+  video?: DiscordEmbedVideo | null;
   fields?: DiscordEmbedField[] | null;
 }
 
@@ -103,6 +118,7 @@ export interface DiscordMessage {
   pinned?: boolean | null;
   attachments: DiscordAttachment[];
   embeds: DiscordEmbed[];
+  sticker_items?: DiscordStickerItem[];
   reactions?: DiscordReaction[] | null;
   referenced_message?: DiscordReferencedMessage | null;
   type?: number | null;

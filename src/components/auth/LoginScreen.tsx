@@ -85,12 +85,12 @@ export function LoginScreen() {
         initial={{ opacity: 0, y: 18, scale: 0.98 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="w-full max-w-sm bg-canvas border border-border-subtle rounded-2xl p-6 shadow-2xl"
+        className="w-full max-w-sm bg-canvas border border-border-subtle/60 rounded-[28px] p-6 shadow-2xl"
       >
         {/* Brand Header */}
         <div className="flex flex-col items-center text-center mb-6">
-          <div className="w-14 h-14 rounded-2xl bg-accent flex items-center justify-center shadow-lg shadow-indigo-950/50 mb-3">
-            <MessageSquare className="w-7 h-7 text-white" strokeWidth={2.2} />
+          <div className="w-16 h-16 rounded-[22px] bg-accent flex items-center justify-center shadow-lg shadow-indigo-950/50 mb-3">
+            <MessageSquare className="w-8 h-8 text-white" strokeWidth={2.2} />
           </div>
           <h1 className="text-xl font-bold text-text-primary tracking-tight">
             VeloCord
@@ -107,7 +107,7 @@ export function LoginScreen() {
               type="button"
               onClick={handleOpenNativeLogin}
               disabled={loading || nativeLoginOpen}
-              className="w-full py-3 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/40 transition-colors"
+              className="w-full py-3 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/40 transition-colors"
             >
               {nativeLoginOpen ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -134,14 +134,14 @@ export function LoginScreen() {
 
         {/* Tab Switcher */}
         {!mfaTicket && (
-          <div className="grid grid-cols-2 bg-sidebar p-1 rounded-xl border border-border-subtle mb-5">
+          <div className="grid grid-cols-2 bg-rail p-1 rounded-full mb-5">
             <button
               type="button"
               onClick={() => {
                 setTab("token");
                 clearError();
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-full transition-colors ${
                 tab === "token"
                   ? "bg-elevated text-text-primary shadow-sm"
                   : "text-text-muted hover:text-text-primary"
@@ -156,7 +156,7 @@ export function LoginScreen() {
                 setTab("credentials");
                 clearError();
               }}
-              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-lg transition-colors ${
+              className={`flex items-center justify-center gap-1.5 py-2 text-xs font-semibold rounded-full transition-colors ${
                 tab === "credentials"
                   ? "bg-elevated text-text-primary shadow-sm"
                   : "text-text-muted hover:text-text-primary"
@@ -244,7 +244,7 @@ export function LoginScreen() {
             <button
               type="submit"
               disabled={loading || !mfaCode.trim()}
-              className="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Verify & Sign In
@@ -318,7 +318,7 @@ export function LoginScreen() {
             <button
               type="submit"
               disabled={loading || !token.trim()}
-              className="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Connect to Discord
@@ -373,7 +373,7 @@ export function LoginScreen() {
             <button
               type="submit"
               disabled={loading || !email.trim() || !password}
-              className="w-full py-2.5 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
+              className="w-full py-2.5 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-50 text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors"
             >
               {loading && <Loader2 className="w-4 h-4 animate-spin" />}
               Sign In

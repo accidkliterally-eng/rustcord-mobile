@@ -180,7 +180,7 @@ export function MessageComposer({
           <Smile className="w-5 h-5" />
         </button>
 
-        <div className="flex-1 bg-elevated border border-border-subtle/80 rounded-2xl px-3.5 py-2 flex items-center">
+        <div className="flex-1 bg-elevated rounded-full px-4 py-2.5 flex items-center border border-border-subtle/50">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -197,7 +197,7 @@ export function MessageComposer({
                 ? "Edit your message..."
                 : `Message #${channelName}`
             }
-            className="w-full bg-transparent text-sm text-text-primary placeholder:text-text-muted resize-none focus:outline-none max-h-32 leading-snug"
+            className="w-full bg-transparent text-[14.5px] text-text-primary placeholder:text-text-muted resize-none focus:outline-none max-h-32 leading-snug"
           />
         </div>
 
@@ -207,7 +207,7 @@ export function MessageComposer({
           onClick={handleSubmit}
           disabled={!text.trim() || sending}
           aria-label="Send message"
-          className="w-10 h-10 shrink-0 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-40 text-white flex items-center justify-center transition-colors"
+          className="w-10 h-10 shrink-0 rounded-full bg-accent hover:bg-accent-hover disabled:opacity-40 text-white flex items-center justify-center transition-colors shadow-md"
         >
           <SendHorizontal className="w-4 h-4" />
         </motion.button>

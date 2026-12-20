@@ -8,6 +8,7 @@ import {
   formatTimestamp,
   getAvatarUrl,
   getChannelDisplayName,
+  getDefaultAvatarUrl,
   getDisplayName,
 } from "../../lib/formatters";
 
@@ -163,6 +164,10 @@ export function MemberDrawer({ open, onClose }: MemberDrawerProps) {
                       <div className="flex items-center gap-2">
                         <img
                           src={getAvatarUrl(msg.author, 64)}
+                          onError={(e) => {
+                            e.currentTarget.src = getDefaultAvatarUrl(msg.author);
+                          }}
+                          referrerPolicy="no-referrer"
                           alt=""
                           className="w-6 h-6 rounded-full object-cover bg-elevated"
                         />

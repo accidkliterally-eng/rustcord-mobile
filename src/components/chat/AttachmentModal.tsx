@@ -70,14 +70,16 @@ export function AttachmentModal({ preview, onClose }: AttachmentModalProps) {
                 src={preview.url}
                 controls
                 autoPlay
+                loop
                 playsInline
-                className="max-h-full max-w-full rounded-xl"
+                className="max-h-full max-w-full rounded-2xl"
               />
             ) : (
               <img
                 src={preview.url}
                 alt={preview.alt}
-                className="max-h-full max-w-full object-contain rounded-lg touch-pinch-zoom"
+                referrerPolicy="no-referrer"
+                className="max-h-full max-w-full object-contain rounded-2xl touch-pinch-zoom"
               />
             )}
           </motion.div>

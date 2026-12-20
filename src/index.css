@@ -4,11 +4,11 @@
 
 :root,
 [data-theme="classic-dark"] {
-  --bg-canvas: #1a1a1e;
-  --bg-sidebar: #141417;
-  --bg-rail: #0e0e10;
-  --bg-elevated: #232329;
-  --border-subtle: #2e2e36;
+  --bg-canvas: #1c1d22;
+  --bg-sidebar: #17181c;
+  --bg-rail: #111214;
+  --bg-elevated: #26272f;
+  --border-subtle: #2b2d35;
   --text-primary: #f2f3f5;
   --text-muted: #949ba4;
   --accent: #5865f2;
@@ -20,10 +20,10 @@
 
 [data-theme="amoled"] {
   --bg-canvas: #000000;
-  --bg-sidebar: #08080a;
+  --bg-sidebar: #060608;
   --bg-rail: #000000;
-  --bg-elevated: #121215;
-  --border-subtle: #1f1f24;
+  --bg-elevated: #141418;
+  --border-subtle: #1d1e24;
   --text-primary: #f2f3f5;
   --text-muted: #8e949d;
   --accent: #5865f2;

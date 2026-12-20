@@ -5,15 +5,35 @@ export function getDisplayName(user?: DiscordUser | null): string {
   return user.global_name || user.username || "Unknown";
 }
 
+export function getDefaultAvatarUrl(user?: DiscordUser | null): string {
+  try {
+    if (user?.discriminator && user.discriminator !== "0") {
+      const idx = Number(user.discriminator) % 5;
+      return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+    }
+    if (user?.id) {
+      const idx = Number((BigInt(user.id) >> BigInt(22)) % BigInt(6));
+      return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+    }
+  } catch {
+    // ignore malformed snowflake
+  }
+  return "https://cdn.discordapp.com/embed/avatars/0.png";
+}
+
 export function getAvatarUrl(user?: DiscordUser | null, size = 128): string {
   if (!user || !user.avatar) {
-    const idx = user?.id
-      ? Number(BigInt(user.id) % BigInt(6))
-      : 0;
-    return `https://cdn.discordapp.com/embed/avatars/${idx}.png`;
+    return getDefaultAvatarUrl(user);
   }
   const ext = user.avatar.startsWith("a_") ? "gif" : "webp";
   return `https://cdn.discordapp.com/avatars/${user.id}/${user.avatar}.${ext}?size=${size}`;
+}
+
+export function getStickerUrl(id: string, formatType: number): string {
+  if (formatType === 4) {
+    return `https://cdn.discordapp.com/stickers/${id}.gif`;
+  }
+  return `https://cdn.discordapp.com/stickers/${id}.png?size=160`;
 }
 
 export function getGuildIconUrl(

@@ -16,6 +16,7 @@ interface GuildState {
   loadGuilds: () => Promise<void>;
   loadDmChannels: () => Promise<void>;
   loadChannels: (guildId: string) => Promise<void>;
+  seedFromReady: (payload: Record<string, unknown>) => void;
   selectGuild: (guildId: string) => Promise<void>;
   selectChannel: (channelId: string) => void;
   getActiveChannel: () => DiscordChannel | null;
@@ -60,9 +61,65 @@ export const useGuildStore = create<GuildState>((set, get) => ({
         return bId.localeCompare(aId);
       });
       set({ dmChannels: dms });
-    } catch {
-      // Bot tokens cannot access user DMs; ignore gracefully.
+    } catch (err) {
+      if (get().dmChannels.length === 0) {
+        set({ error: getErrorMessage(err) });
+      }
     }
+  },
+
+  seedFromReady: (payload) => {
+    const rawGuilds = Array.isArray(payload.guilds) ? payload.guilds : [];
+    const parsedGuilds: DiscordGuild[] = [];
+    const channelsMap: Record<string, DiscordChannel[]> = {};
+
+    for (const entry of rawGuilds) {
+      if (!entry || typeof entry !== "object") continue;
+      const g = entry as Record<string, unknown>;
+      const props = (g.properties as Record<string, unknown> | undefined) ?? g;
+      const id = typeof g.id === "string" ? g.id : null;
+      const name =
+        typeof props.name === "string"
+          ? props.name
+          : typeof g.name === "string"
+          ? g.name
+          : null;
+      if (!id || !name) continue;
+      const icon =
+        typeof props.icon === "string"
+          ? props.icon
+          : typeof g.icon === "string"
+          ? g.icon
+          : null;
+      parsedGuilds.push({ id, name, icon });
+
+      if (Array.isArray(g.channels) && g.channels.length > 0) {
+        const chs = (g.channels as DiscordChannel[])
+          .filter((c) => c && typeof c.id === "string")
+          .sort((a, b) => (a.position ?? 0) - (b.position ?? 0));
+        channelsMap[id] = chs;
+      }
+    }
+
+    const rawDms = Array.isArray(payload.private_channels)
+      ? (payload.private_channels as DiscordChannel[]).filter(
+          (c) => c && typeof c.id === "string"
+        )
+      : [];
+    rawDms.sort((a, b) =>
+      (b.last_message_id ?? "0").localeCompare(a.last_message_id ?? "0")
+    );
+
+    set((state) => ({
+      guilds: parsedGuilds.length > 0 ? parsedGuilds : state.guilds,
+      channelsByGuild:
+        Object.keys(channelsMap).length > 0
+          ? { ...state.channelsByGuild, ...channelsMap }
+          : state.channelsByGuild,
+      dmChannels: rawDms.length > 0 ? rawDms : state.dmChannels,
+      activeGuildId:
+        state.activeGuildId ?? (parsedGuilds[0]?.id ?? (rawDms.length > 0 ? "DM" : null)),
+    }));
   },
 
   loadChannels: async (guildId) => {

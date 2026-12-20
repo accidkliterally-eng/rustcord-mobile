@@ -8,7 +8,9 @@ import {
   formatFileSize,
   formatTimestamp,
   getAvatarUrl,
+  getDefaultAvatarUrl,
   getDisplayName,
+  getStickerUrl,
 } from "../../lib/formatters";
 import { EmbedCard } from "./EmbedCard";
 
@@ -33,7 +35,7 @@ function SpoilerChip({ text }: { text: string }) {
         e.stopPropagation();
         setRevealed((r) => !r);
       }}
-      className={`px-1 rounded transition-colors ${
+      className={`px-1 rounded-md transition-colors ${
         revealed
           ? "bg-elevated text-text-primary"
           : "bg-[#202225] text-transparent hover:bg-[#2b2d31]"
@@ -44,9 +46,16 @@ function SpoilerChip({ text }: { text: string }) {
   );
 }
 
+const CUSTOM_EMOJI_RE = /^<(a?):([a-zA-Z0-9_]+):(\d+)>$/;
+
 function RichContent({ content, fontSize }: { content: string; fontSize: number }) {
-  // Split out ||spoiler|| segments safely while rendering Markdown inside normal segments
-  const parts = content.split(/(\|\|[^|]+?\|\|)/g);
+  // Split out ||spoiler|| and Discord custom emojis (<:name:id> / <a:name:id>) safely
+  const parts = content.split(/(\|\|[^|]+?\|\||<a?:[a-zA-Z0-9_]+:\d+>)/g);
+  const onlyEmojis =
+    content.trim().length > 0 &&
+    parts
+      .filter((p) => p.trim().length > 0)
+      .every((p) => CUSTOM_EMOJI_RE.test(p));
 
   return (
     <div
@@ -54,10 +63,30 @@ function RichContent({ content, fontSize }: { content: string; fontSize: number 
       style={{ fontSize }}
     >
       {parts.map((part, idx) => {
+        if (!part) return null;
         if (part.startsWith("||") && part.endsWith("||") && part.length > 4) {
           return <SpoilerChip key={idx} text={part.slice(2, -2)} />;
         }
-        if (!part) return null;
+        const emojiMatch = part.match(CUSTOM_EMOJI_RE);
+        if (emojiMatch) {
+          const animated = emojiMatch[1] === "a";
+          const name = emojiMatch[2];
+          const id = emojiMatch[3];
+          const sizeClass = onlyEmojis ? "w-11 h-11" : "w-5 h-5 align-text-bottom";
+          return (
+            <img
+              key={idx}
+              src={`https://cdn.discordapp.com/emojis/${id}.${
+                animated ? "gif" : "webp"
+              }?size=96`}
+              alt={`:${name}:`}
+              title={`:${name}:`}
+              referrerPolicy="no-referrer"
+              className={`inline-block object-contain mx-0.5 ${sizeClass}`}
+              loading="lazy"
+            />
+          );
+        }
         return (
           <ReactMarkdown
             key={idx}
@@ -128,11 +157,15 @@ function MessageItemInner({
       {/* Reply preview connector */}
       {reply && (
         <div className="flex items-center gap-1.5 pl-5 mb-1 text-[11px] text-text-muted min-w-0">
-          <span className="w-5 h-2.5 border-l-2 border-t-2 border-border-subtle rounded-tl-md shrink-0 -mb-1" />
+          <span className="w-5 h-2.5 border-l-2 border-t-2 border-border-subtle rounded-tl-lg shrink-0 -mb-1" />
           <img
             src={getAvatarUrl(reply.author, 32)}
+            onError={(e) => {
+              e.currentTarget.src = getDefaultAvatarUrl(reply.author);
+            }}
+            referrerPolicy="no-referrer"
             alt=""
-            className="w-4 h-4 rounded-full shrink-0"
+            className="w-4 h-4 rounded-full shrink-0 bg-elevated"
           />
           <span className="font-semibold text-text-primary/85 shrink-0">
             @{getDisplayName(reply.author)}
@@ -152,7 +185,11 @@ function MessageItemInner({
             </div>
           ) : (
             <img
-              src={getAvatarUrl(message.author, 96)}
+              src={getAvatarUrl(message.author, 128)}
+              onError={(e) => {
+                e.currentTarget.src = getDefaultAvatarUrl(message.author);
+              }}
+              referrerPolicy="no-referrer"
               alt={message.author.username}
               className="w-10 h-10 rounded-full object-cover shrink-0 bg-elevated mt-0.5"
               loading="lazy"
@@ -168,12 +205,12 @@ function MessageItemInner({
         <div className="flex-1 min-w-0">
           {(!grouped || reply || isCompactMode) && (
             <div className="flex items-baseline gap-2 mb-0.5">
-              <span className="font-semibold text-[14px] text-text-primary truncate">
+              <span className="font-semibold text-[14.5px] text-text-primary truncate">
                 {getDisplayName(message.author)}
               </span>
               {message.author.bot && (
-                <span className="px-1 py-0.2 rounded text-[9px] font-bold uppercase bg-accent text-white leading-tight">
-                  BOT
+                <span className="px-1.5 py-0.5 rounded-full text-[9px] font-bold uppercase bg-accent text-white leading-none">
+                  APP
                 </span>
               )}
               {!isCompactMode && (
@@ -192,6 +229,23 @@ function MessageItemInner({
             <span className="text-[10px] text-text-muted ml-1">(edited)</span>
           )}
 
+          {/* Stickers */}
+          {message.sticker_items && message.sticker_items.length > 0 && (
+            <div className="mt-1.5 flex flex-wrap gap-2">
+              {message.sticker_items.map((st) => (
+                <img
+                  key={st.id}
+                  src={getStickerUrl(st.id, st.format_type)}
+                  alt={st.name}
+                  title={st.name}
+                  referrerPolicy="no-referrer"
+                  className="w-32 h-32 object-contain rounded-xl"
+                  loading="lazy"
+                />
+              ))}
+            </div>
+          )}
+
           {/* Attachments */}
           {message.attachments.length > 0 && (
             <div className="mt-1.5 flex flex-col gap-1.5">
@@ -204,6 +258,8 @@ function MessageItemInner({
                   ct.startsWith("video/") || /\.(mp4|webm|mov)$/i.test(att.filename);
 
                 if (isImage && autoLoadImages) {
+                  const isGif =
+                    ct === "image/gif" || /\.gif$/i.test(att.filename);
                   return (
                     <button
                       key={att.id}
@@ -212,14 +268,25 @@ function MessageItemInner({
                         e.stopPropagation();
                         onImageClick(att.url, att.filename, false);
                       }}
-                      className="self-start rounded-lg overflow-hidden bg-rail border border-border-subtle/50 max-w-full"
+                      className="self-start relative rounded-2xl overflow-hidden bg-rail max-w-full"
                     >
                       <img
-                        src={att.proxy_url || att.url}
+                        src={isGif ? att.url : att.proxy_url || att.url}
+                        onError={(e) => {
+                          if (e.currentTarget.src !== att.url) {
+                            e.currentTarget.src = att.url;
+                          }
+                        }}
+                        referrerPolicy="no-referrer"
                         alt={att.filename}
-                        className="max-h-72 max-w-full w-auto object-contain"
+                        className="max-h-72 max-w-full w-auto object-contain rounded-2xl"
                         loading="lazy"
                       />
+                      {isGif && (
+                        <span className="absolute bottom-2 left-2 px-1.5 py-0.5 rounded-md bg-black/70 text-[10px] font-bold text-white">
+                          GIF
+                        </span>
+                      )}
                     </button>
                   );
                 }
@@ -233,14 +300,14 @@ function MessageItemInner({
                         e.stopPropagation();
                         onImageClick(att.url, att.filename, true);
                       }}
-                      className="self-start relative rounded-lg overflow-hidden bg-black border border-border-subtle/70 max-w-xs"
+                      className="self-start relative rounded-2xl overflow-hidden bg-black border border-border-subtle/50 max-w-xs"
                     >
                       <video
                         src={att.url}
                         preload="metadata"
-                        className="max-h-60 max-w-full"
+                        className="max-h-60 max-w-full rounded-2xl"
                       />
-                      <span className="absolute bottom-2 right-2 text-[10px] px-2 py-0.5 rounded bg-black/75 text-white">
+                      <span className="absolute bottom-2 right-2 text-[10px] px-2 py-0.5 rounded-full bg-black/75 text-white font-medium">
                         Tap to play
                       </span>
                     </button>
@@ -254,7 +321,7 @@ function MessageItemInner({
                     target="_blank"
                     rel="noopener noreferrer"
                     onClick={(e) => e.stopPropagation()}
-                    className="inline-flex items-center gap-2.5 p-2.5 rounded-lg bg-sidebar border border-border-subtle max-w-xs hover:bg-elevated"
+                    className="inline-flex items-center gap-2.5 p-3 rounded-2xl bg-sidebar border border-border-subtle/70 max-w-xs hover:bg-elevated"
                   >
                     <FileText className="w-5 h-5 text-accent shrink-0" />
                     <div className="min-w-0">
@@ -271,14 +338,16 @@ function MessageItemInner({
             </div>
           )}
 
-          {/* Embeds */}
+          {/* Embeds (including Tenor / Giphy gifv) */}
           {showEmbeds &&
             message.embeds.map((embed, i) => (
               <EmbedCard
                 key={i}
                 embed={embed}
                 autoLoadImages={autoLoadImages}
-                onImageClick={(url, alt) => onImageClick(url, alt, false)}
+                onImageClick={(url, alt, isVideo) =>
+                  onImageClick(url, alt, isVideo)
+                }
               />
             ))}
 
@@ -295,17 +364,18 @@ function MessageItemInner({
                       e.stopPropagation();
                       onToggleReaction(message, r.emoji);
                     }}
-                    className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border text-xs transition-colors active:scale-95 ${
+                    className={`inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border text-xs transition-colors active:scale-95 ${
                       r.me
-                        ? "bg-accent/20 border-accent text-text-primary"
-                        : "bg-elevated/80 border-border-subtle text-text-muted hover:border-text-muted/50"
+                        ? "bg-accent/25 border-accent text-text-primary"
+                        : "bg-elevated/90 border-border-subtle/70 text-text-muted hover:border-text-muted/50"
                     }`}
                   >
                     {r.emoji.id ? (
                       <img
                         src={`https://cdn.discordapp.com/emojis/${r.emoji.id}.${
                           r.emoji.animated ? "gif" : "webp"
-                        }?size=40`}
+                        }?size=48`}
+                        referrerPolicy="no-referrer"
                         alt={r.emoji.name ?? "emoji"}
                         className="w-4 h-4 object-contain"
                       />
@@ -328,7 +398,7 @@ function MessageItemInner({
             onOpenActions(message);
           }}
           aria-label="Message actions"
-          className="p-1 rounded-md text-text-muted/50 hover:text-text-primary hover:bg-elevated shrink-0"
+          className="p-1 rounded-full text-text-muted/45 hover:text-text-primary hover:bg-elevated shrink-0"
         >
           <MoreHorizontal className="w-4 h-4" />
         </button>

@@ -361,7 +361,14 @@ async fn run_gateway_loop(
                                 break;
                             }
                         }
-                        Message::Close(_) => break,
+                        Message::Close(frame) => {
+                            let detail = match frame {
+                                Some(f) => format!("Closed ({}): {}", f.code, f.reason),
+                                None => "Connection closed by server".to_string(),
+                            };
+                            emit_status(&app, &state, "reconnecting", Some(detail)).await;
+                            break;
+                        }
                         _ => {}
                     }
                 }

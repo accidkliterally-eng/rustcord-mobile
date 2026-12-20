@@ -10,8 +10,15 @@ import { useGuildStore } from "../../store/useGuildStore";
 import { useSettingsStore } from "../../store/useSettingsStore";
 
 export function MobileShell() {
-  const { activeGuildId, selectGuild, guilds } = useGuildStore();
+  const { activeGuildId, selectGuild, guilds, loadGuilds, loadDmChannels } =
+    useGuildStore();
   const reducedMotion = useSettingsStore((s) => s.reducedMotion);
+
+  // Immediately load guilds and DMs on shell mount instead of waiting only on Gateway READY.
+  useEffect(() => {
+    loadGuilds();
+    loadDmChannels();
+  }, [loadGuilds, loadDmChannels]);
 
   const [navOpen, setNavOpen] = useState(true);
   const [rightOpen, setRightOpen] = useState(false);
@@ -116,7 +123,7 @@ export function MobileShell() {
         dragDirectionLock
         dragMomentum={false}
         onDragEnd={handleDragEnd}
-        className="relative h-full w-full bg-canvas z-20 shadow-[-8px_0_28px_rgba(0,0,0,0.45)] flex flex-col touch-pan-y"
+        className="relative h-full w-full bg-canvas z-20 rounded-l-[22px] overflow-hidden shadow-[-10px_0_32px_rgba(0,0,0,0.6)] flex flex-col touch-pan-y"
       >
         {navOpen && (
           <button

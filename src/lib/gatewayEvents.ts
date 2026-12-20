@@ -38,6 +38,9 @@ export async function attachGatewayListeners(): Promise<void> {
     listen<Record<string, unknown>>("discord:ready", (e) => {
       const userObj = e.payload?.user as { username?: string } | undefined;
       addLog("READY", `Connected as ${userObj?.username ?? "user"}`);
+      if (e.payload) {
+        guild().seedFromReady(e.payload);
+      }
       guild().loadGuilds();
       guild().loadDmChannels();
     }),

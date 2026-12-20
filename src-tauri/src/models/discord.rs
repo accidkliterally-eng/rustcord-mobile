@@ -108,7 +108,29 @@ pub struct DiscordEmbedFooter {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiscordEmbedVideo {
+    #[serde(default)]
+    pub url: Option<String>,
+    #[serde(default)]
+    pub proxy_url: Option<String>,
+    #[serde(default)]
+    pub width: Option<u32>,
+    #[serde(default)]
+    pub height: Option<u32>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct DiscordStickerItem {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub format_type: u8, // 1 PNG, 2 APNG, 3 Lottie, 4 GIF
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct DiscordEmbed {
+    #[serde(rename = "type", default)]
+    pub embed_type: Option<String>,
     #[serde(default)]
     pub title: Option<String>,
     #[serde(default)]
@@ -125,6 +147,8 @@ pub struct DiscordEmbed {
     pub image: Option<DiscordEmbedMedia>,
     #[serde(default)]
     pub thumbnail: Option<DiscordEmbedMedia>,
+    #[serde(default)]
+    pub video: Option<DiscordEmbedVideo>,
     #[serde(default)]
     pub fields: Option<Vec<DiscordEmbedField>>,
 }
@@ -175,6 +199,8 @@ pub struct DiscordMessage {
     pub attachments: Vec<DiscordAttachment>,
     #[serde(default)]
     pub embeds: Vec<DiscordEmbed>,
+    #[serde(default)]
+    pub sticker_items: Vec<DiscordStickerItem>,
     #[serde(default)]
     pub reactions: Option<Vec<DiscordReaction>>,
     #[serde(default)]

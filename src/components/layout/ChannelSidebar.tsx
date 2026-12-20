@@ -1,9 +1,11 @@
 import { useMemo, useState } from "react";
 import {
+  AlertTriangle,
   ChevronDown,
   ChevronRight,
   Hash,
   Megaphone,
+  RefreshCw,
   Search,
   Settings,
   Volume2,
@@ -14,6 +16,7 @@ import { useAuthStore } from "../../store/useAuthStore";
 import {
   getAvatarUrl,
   getChannelDisplayName,
+  getDefaultAvatarUrl,
   getDisplayName,
   getDmAvatar,
 } from "../../lib/formatters";
@@ -35,7 +38,12 @@ export function ChannelSidebar({
     dmChannels,
     activeGuildId,
     activeChannelId,
+    loadingGuilds,
     loadingChannels,
+    error,
+    loadGuilds,
+    loadDmChannels,
+    loadChannels,
     selectChannel,
   } = useGuildStore();
   const { user, gatewayStatus } = useAuthStore();
@@ -101,9 +109,17 @@ export function ChannelSidebar({
     setCollapsedCategories((prev) => ({ ...prev, [catId]: !prev[catId] }));
 
   const handlePickChannel = (channel: DiscordChannel) => {
-    if (channel.type === 2 || channel.type === 13) return; // read-only voice badge
+    if (channel.type === 2 || channel.type === 13) return;
     selectChannel(channel.id);
     onSelectChannel(channel.id);
+  };
+
+  const handleRefresh = () => {
+    loadGuilds();
+    loadDmChannels();
+    if (activeGuildId && activeGuildId !== "DM") {
+      loadChannels(activeGuildId);
+    }
   };
 
   const statusColor =
@@ -123,24 +139,26 @@ export function ChannelSidebar({
         type="button"
         onClick={() => handlePickChannel(ch)}
         disabled={isVoice}
-        className={`w-full flex items-center gap-2 px-2.5 py-2 rounded-lg text-left transition-colors ${
+        className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-left transition-colors ${
           active
-            ? "bg-elevated text-text-primary font-medium"
+            ? "bg-elevated text-text-primary font-semibold"
             : isVoice
-            ? "text-text-muted/65 cursor-default"
+            ? "text-text-muted/60 cursor-default"
             : "text-text-muted hover:bg-elevated/60 hover:text-text-primary"
         }`}
       >
         {isVoice ? (
-          <Volume2 className="w-4 h-4 shrink-0 opacity-70" />
+          <Volume2 className="w-[18px] h-[18px] shrink-0 opacity-70" />
         ) : isAnnouncement ? (
-          <Megaphone className="w-4 h-4 shrink-0 opacity-80" />
+          <Megaphone className="w-[18px] h-[18px] shrink-0 opacity-80" />
         ) : (
-          <Hash className="w-4 h-4 shrink-0 opacity-80" />
+          <Hash className="w-[18px] h-[18px] shrink-0 opacity-75" />
         )}
-        <span className="truncate text-[14px]">{getChannelDisplayName(ch)}</span>
+        <span className="truncate text-[14.5px]">
+          {getChannelDisplayName(ch)}
+        </span>
         {isVoice && (
-          <span className="ml-auto text-[10px] px-1.5 py-0.5 rounded bg-rail text-text-muted/80 uppercase tracking-wide">
+          <span className="ml-auto text-[10px] px-2 py-0.5 rounded-full bg-rail text-text-muted/80 font-medium">
             Voice
           </span>
         )}
@@ -149,26 +167,41 @@ export function ChannelSidebar({
   };
 
   return (
-    <div className="flex-1 min-w-0 bg-sidebar flex flex-col safe-top">
+    <div className="flex-1 min-w-0 bg-sidebar rounded-tl-[22px] mt-1.5 mr-1 flex flex-col overflow-hidden border-t border-l border-border-subtle/50 safe-top">
       {/* Header */}
-      <div className="px-4 pt-3 pb-2.5 border-b border-border-subtle/70">
-        <h2 className="text-[16px] font-bold text-text-primary truncate">
-          {isDmMode ? "Direct Messages" : activeGuild?.name ?? "Servers"}
-        </h2>
+      <div className="px-4 pt-3.5 pb-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-[17px] font-bold text-text-primary truncate">
+            {isDmMode ? "Messages" : activeGuild?.name ?? "Servers"}
+          </h2>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            aria-label="Refresh servers and messages"
+            className="p-1.5 rounded-full text-text-muted hover:text-text-primary hover:bg-elevated transition-colors"
+          >
+            <RefreshCw
+              className={`w-4 h-4 ${
+                loadingGuilds || loadingChannels ? "animate-spin" : ""
+              }`}
+            />
+          </button>
+        </div>
+
         <div className="mt-2.5 relative">
-          <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+          <Search className="w-4 h-4 text-text-muted absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
           <input
             type="text"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder={isDmMode ? "Find conversation..." : "Search channels..."}
-            className="w-full pl-8 pr-7 py-1.5 rounded-lg bg-rail border border-border-subtle/60 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent"
+            placeholder={isDmMode ? "Search" : "Search channels"}
+            className="w-full pl-9 pr-8 py-2 rounded-full bg-rail text-[13.5px] text-text-primary placeholder:text-text-muted focus:outline-none focus:ring-1 focus:ring-accent"
           />
           {query && (
             <button
               type="button"
               onClick={() => setQuery("")}
-              className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted"
+              className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted"
             >
               <X className="w-3.5 h-3.5" />
             </button>
@@ -176,18 +209,49 @@ export function ChannelSidebar({
         </div>
       </div>
 
+      {/* Inline Error Banner */}
+      {error && (
+        <div className="mx-3 mb-2 p-2.5 rounded-2xl bg-rose-500/10 border border-rose-500/30 text-rose-300 text-xs flex flex-col gap-1.5">
+          <div className="flex items-start gap-2">
+            <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+            <span className="break-words">{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={handleRefresh}
+            className="self-start px-2.5 py-1 rounded-full bg-rose-500/20 text-rose-200 font-semibold text-[11px]"
+          >
+            Retry
+          </button>
+        </div>
+      )}
+
       {/* Scrollable Channel / DM List */}
-      <div className="flex-1 overflow-y-auto px-2 py-2.5 space-y-3">
+      <div className="flex-1 overflow-y-auto px-2 py-1.5 space-y-3">
         {isDmMode ? (
           filteredDms.length === 0 ? (
-            <p className="text-xs text-text-muted px-3 py-6 text-center">
-              No direct messages found.
-            </p>
+            <div className="text-xs text-text-muted px-4 py-8 text-center space-y-2">
+              <p>
+                {loadingGuilds
+                  ? "Loading direct messages..."
+                  : "No direct messages loaded yet."}
+              </p>
+              {!loadingGuilds && (
+                <button
+                  type="button"
+                  onClick={handleRefresh}
+                  className="px-3.5 py-1.5 rounded-full bg-elevated text-text-primary font-semibold"
+                >
+                  Reload DMs
+                </button>
+              )}
+            </div>
           ) : (
             <div className="space-y-0.5">
               {filteredDms.map((dm) => {
                 const active = activeChannelId === dm.id;
                 const avatar = getDmAvatar(dm);
+                const fallbackUser = dm.recipients?.[0];
                 return (
                   <button
                     key={dm.id}
@@ -196,25 +260,32 @@ export function ChannelSidebar({
                       selectChannel(dm.id);
                       onSelectChannel(dm.id);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left transition-colors ${
+                    className={`w-full flex items-center gap-3 px-2.5 py-2 rounded-2xl text-left transition-colors ${
                       active
-                        ? "bg-elevated text-text-primary font-medium"
+                        ? "bg-elevated text-text-primary font-semibold"
                         : "text-text-muted hover:bg-elevated/60 hover:text-text-primary"
                     }`}
                   >
-                    {avatar ? (
-                      <img
-                        src={avatar}
-                        alt=""
-                        className="w-8 h-8 rounded-full object-cover shrink-0 bg-elevated"
-                      />
-                    ) : (
-                      <div className="w-8 h-8 rounded-full bg-accent/30 flex items-center justify-center text-xs font-semibold text-accent shrink-0">
-                        {getChannelDisplayName(dm).slice(0, 1).toUpperCase()}
-                      </div>
-                    )}
+                    <div className="relative shrink-0">
+                      {avatar ? (
+                        <img
+                          src={avatar}
+                          onError={(e) => {
+                            e.currentTarget.src =
+                              getDefaultAvatarUrl(fallbackUser);
+                          }}
+                          referrerPolicy="no-referrer"
+                          alt=""
+                          className="w-9 h-9 rounded-full object-cover bg-elevated"
+                        />
+                      ) : (
+                        <div className="w-9 h-9 rounded-full bg-accent/30 flex items-center justify-center text-xs font-bold text-accent">
+                          {getChannelDisplayName(dm).slice(0, 1).toUpperCase()}
+                        </div>
+                      )}
+                    </div>
                     <div className="min-w-0 flex-1">
-                      <p className="text-[14px] truncate">
+                      <p className="text-[14.5px] truncate text-text-primary/95">
                         {getChannelDisplayName(dm)}
                       </p>
                       {dm.type === 3 && dm.recipients && (
@@ -228,14 +299,25 @@ export function ChannelSidebar({
               })}
             </div>
           )
-        ) : loadingChannels ? (
+        ) : loadingGuilds || loadingChannels ? (
           <div className="space-y-2 px-2 py-2">
             {Array.from({ length: 8 }).map((_, i) => (
               <div
                 key={i}
-                className="h-7 rounded-lg bg-elevated/60 animate-pulse"
+                className="h-8 rounded-xl bg-elevated/60 animate-pulse"
               />
             ))}
+          </div>
+        ) : guilds.length === 0 ? (
+          <div className="text-xs text-text-muted px-4 py-8 text-center space-y-2">
+            <p>No servers loaded yet.</p>
+            <button
+              type="button"
+              onClick={handleRefresh}
+              className="px-3.5 py-1.5 rounded-full bg-elevated text-text-primary font-semibold"
+            >
+              Load Servers
+            </button>
           </div>
         ) : (
           <>
@@ -254,7 +336,7 @@ export function ChannelSidebar({
                   <button
                     type="button"
                     onClick={() => toggleCategory(cat.id)}
-                    className="w-full flex items-center gap-1 px-1.5 py-1 text-[11px] font-bold uppercase tracking-wider text-text-muted hover:text-text-primary"
+                    className="w-full flex items-center gap-1 px-2 py-1 text-[11.5px] font-bold text-text-muted hover:text-text-primary"
                   >
                     {collapsed ? (
                       <ChevronRight className="w-3.5 h-3.5 shrink-0" />
@@ -276,10 +358,14 @@ export function ChannelSidebar({
       </div>
 
       {/* User Profile Bar */}
-      <div className="px-3 py-2.5 bg-rail/80 border-t border-border-subtle/70 flex items-center gap-2.5">
+      <div className="mx-2 mb-2 px-2.5 py-2 rounded-2xl bg-rail/90 flex items-center gap-2.5">
         <div className="relative shrink-0">
           <img
             src={getAvatarUrl(user, 96)}
+            onError={(e) => {
+              e.currentTarget.src = getDefaultAvatarUrl(user);
+            }}
+            referrerPolicy="no-referrer"
             alt={user?.username ?? "User"}
             className="w-9 h-9 rounded-full object-cover bg-elevated"
           />
@@ -299,7 +385,7 @@ export function ChannelSidebar({
           type="button"
           onClick={onOpenSettings}
           aria-label="Open Settings"
-          className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-elevated transition-colors"
+          className="p-2 rounded-full text-text-muted hover:text-text-primary hover:bg-elevated transition-colors"
         >
           <Settings className="w-4 h-4" />
         </button>

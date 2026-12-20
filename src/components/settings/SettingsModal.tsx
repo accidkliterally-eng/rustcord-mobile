@@ -13,7 +13,7 @@ import { useAuthStore } from "../../store/useAuthStore";
 import { useSettingsStore } from "../../store/useSettingsStore";
 import { useChatStore } from "../../store/useChatStore";
 import { useGuildStore } from "../../store/useGuildStore";
-import { getAvatarUrl, getDisplayName } from "../../lib/formatters";
+import { getAvatarUrl, getDefaultAvatarUrl, getDisplayName } from "../../lib/formatters";
 
 interface SettingsModalProps {
   open: boolean;
@@ -110,6 +110,10 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 <div className="flex items-center gap-3">
                   <img
                     src={getAvatarUrl(user, 128)}
+                    onError={(e) => {
+                      e.currentTarget.src = getDefaultAvatarUrl(user);
+                    }}
+                    referrerPolicy="no-referrer"
                     alt=""
                     className="w-12 h-12 rounded-full object-cover bg-elevated"
                   />
@@ -165,7 +169,7 @@ export function SettingsModal({ open, onClose }: SettingsModalProps) {
                 <button
                   type="button"
                   onClick={handleLogout}
-                  className="w-full py-2.5 rounded-xl bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-sm font-semibold flex items-center justify-center gap-2"
+                  className="w-full py-2.5 rounded-full bg-rose-500/15 hover:bg-rose-500/25 border border-rose-500/30 text-rose-400 text-sm font-semibold flex items-center justify-center gap-2"
                 >
                   <LogOut className="w-4 h-4" />
                   Log Out
