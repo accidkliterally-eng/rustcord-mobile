@@ -8,6 +8,8 @@ import { isWithinMinutes } from "../../lib/formatters";
 import type { DiscordEmoji, DiscordMessage } from "../../types/discord";
 import { MessageItem } from "./MessageItem";
 
+const EMPTY_MESSAGES: DiscordMessage[] = [];
+
 interface MessageListProps {
   channelId: string;
   onOpenActions: (msg: DiscordMessage) => void;
@@ -19,7 +21,9 @@ export function MessageList({
   onOpenActions,
   onImageClick,
 }: MessageListProps) {
-  const messages = useChatStore((s) => s.messagesByChannel[channelId] ?? []);
+  const messages = useChatStore(
+    (s) => s.messagesByChannel[channelId] ?? EMPTY_MESSAGES
+  );
   const loading = useChatStore((s) => s.loadingByChannel[channelId] ?? false);
   const loadingOlder = useChatStore(
     (s) => s.loadingOlderByChannel[channelId] ?? false
