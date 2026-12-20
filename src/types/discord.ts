@@ -160,3 +160,14 @@ export interface UserPreferences {
   autoLoadImages: boolean;
   sendOnEnter: boolean;
 }
+
+declare global {
+  interface Window {
+    VeloCordNative?: {
+      isAvailable?: () => boolean;
+      openDiscordLogin?: () => void;
+    };
+    __velocordOnNativeLogin?: (token: string) => void;
+    __velocordOnNativeLoginCancel?: () => void;
+  }
+}

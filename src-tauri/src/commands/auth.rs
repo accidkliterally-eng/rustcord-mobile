@@ -91,7 +91,7 @@ pub async fn login_with_credentials(
         Ok(v) => v,
         Err(AppError::CaptchaRequired) => {
             return Ok(LoginOutcome::CaptchaRequired {
-                message: "Discord requested a CAPTCHA challenge. Please switch to Token Login to sign in cleanly.".to_string(),
+                message: "Discord requested a CAPTCHA challenge. Tap 'Sign in with Discord (In-App)' to complete it directly on discord.com, or use Token Login.".to_string(),
             });
         }
         Err(e) => return Err(e),

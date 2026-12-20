@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import {
   Eye,
@@ -10,6 +10,7 @@ import {
   AlertTriangle,
   Bot,
   MessageSquare,
+  Globe,
 } from "lucide-react";
 import { useAuthStore } from "../../store/useAuthStore";
 
@@ -37,6 +38,31 @@ export function LoginScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [mfaCode, setMfaCode] = useState("");
+  const [nativeLoginOpen, setNativeLoginOpen] = useState(false);
+
+  const hasNativeDiscordLogin =
+    typeof window !== "undefined" &&
+    typeof window.VeloCordNative?.openDiscordLogin === "function";
+
+  useEffect(() => {
+    window.__velocordOnNativeLogin = async (capturedToken: string) => {
+      setNativeLoginOpen(false);
+      await loginWithToken(capturedToken, false, remember);
+    };
+    window.__velocordOnNativeLoginCancel = () => {
+      setNativeLoginOpen(false);
+    };
+    return () => {
+      delete window.__velocordOnNativeLogin;
+      delete window.__velocordOnNativeLoginCancel;
+    };
+  }, [loginWithToken, remember]);
+
+  const handleOpenNativeLogin = () => {
+    clearError();
+    setNativeLoginOpen(true);
+    window.VeloCordNative?.openDiscordLogin?.();
+  };
 
   const handleTokenSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -73,6 +99,38 @@ export function LoginScreen() {
             Fast, native-feel Discord mobile client
           </p>
         </div>
+
+        {/* Primary In-App Official Discord Login (handles CAPTCHA & 2FA natively) */}
+        {!mfaTicket && hasNativeDiscordLogin && (
+          <div className="mb-5">
+            <button
+              type="button"
+              onClick={handleOpenNativeLogin}
+              disabled={loading || nativeLoginOpen}
+              className="w-full py-3 rounded-xl bg-accent hover:bg-accent-hover disabled:opacity-60 text-white text-sm font-semibold flex items-center justify-center gap-2 shadow-lg shadow-indigo-950/40 transition-colors"
+            >
+              {nativeLoginOpen ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Globe className="w-4 h-4" />
+              )}
+              {nativeLoginOpen
+                ? "Waiting for Discord sign-in..."
+                : "Sign in with Discord (In-App)"}
+            </button>
+            <p className="text-[11px] text-text-muted text-center mt-2">
+              Opens discord.com inside VeloCord so you can complete CAPTCHA &amp;
+              2FA directly.
+            </p>
+            <div className="flex items-center gap-2 mt-4">
+              <div className="h-px flex-1 bg-border-subtle" />
+              <span className="text-[10px] uppercase tracking-wider text-text-muted">
+                or use manual login
+              </span>
+              <div className="h-px flex-1 bg-border-subtle" />
+            </div>
+          </div>
+        )}
 
         {/* Tab Switcher */}
         {!mfaTicket && (
@@ -124,16 +182,26 @@ export function LoginScreen() {
                 <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
                 <span>{captchaMessage}</span>
               </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setTab("token");
-                  clearError();
-                }}
-                className="self-start text-xs font-semibold text-amber-200 underline"
-              >
-                Switch to Token Login →
-              </button>
+              {hasNativeDiscordLogin ? (
+                <button
+                  type="button"
+                  onClick={handleOpenNativeLogin}
+                  className="self-start text-xs font-semibold text-amber-200 underline"
+                >
+                  Complete CAPTCHA on discord.com →
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setTab("token");
+                    clearError();
+                  }}
+                  className="self-start text-xs font-semibold text-amber-200 underline"
+                >
+                  Switch to Token Login →
+                </button>
+              )}
             </motion.div>
           )}
 
@@ -311,8 +379,9 @@ export function LoginScreen() {
               Sign In
             </button>
             <p className="text-[11px] text-text-muted text-center leading-relaxed">
-              Discord may require a CAPTCHA for email logins. Token Login works
-              without interruption.
+              {hasNativeDiscordLogin
+                ? "If Discord asks for a CAPTCHA, tap Sign in with Discord (In-App) above to complete it yourself."
+                : "Discord may require a CAPTCHA for email logins. Token Login works without interruption."}
             </p>
           </form>
         )}
